@@ -12,9 +12,10 @@
   <header class="header">
     <span class="logo">🎓 Learning English</span>
     <div class="url-bar">
-      <input id="url-input" type="url" placeholder="Paste YouTube URL vào đây...">
+      <input id="url-input" type="url" placeholder="Paste URL video vào đây...">
       <button id="btn-process" onclick="startProcess()">Bắt đầu</button>
     </div>
+    <button id="btn-theme" onclick="toggleTheme()" title="Đổi giao diện">🌙</button>
   </header>
 
   <main id="main">
@@ -42,6 +43,22 @@
       </div>
     </div>
 
+    <!-- Score modal -->
+    <div id="score-modal" class="score-modal" style="display:none" onclick="closeScoreModal()">
+      <div class="score-card" onclick="event.stopPropagation()">
+        <div id="score-grade" class="score-grade">S</div>
+        <div id="score-pct" class="score-pct">0%</div>
+        <p class="score-sublabel">Điểm tổng kết</p>
+        <div class="score-stats">
+          <div class="score-stat"><span id="sc-ok">0</span><small>Đúng</small></div>
+          <div class="score-stat"><span id="sc-fail">0</span><small>Sai</small></div>
+          <div class="score-stat"><span id="sc-skip">0</span><small>Bỏ qua</small></div>
+        </div>
+        <div class="score-segs"><span id="sc-segs">0/0</span> câu hoàn thành 100%</div>
+        <button class="score-close" onclick="closeScoreModal()">Đóng</button>
+      </div>
+    </div>
+
     <!-- Player -->
     <div id="screen-player" class="screen-player" style="display:none">
       <div class="left-panel">
@@ -59,7 +76,7 @@
             <div class="action-group">
               <span id="match-label"></span>
               <button id="btn-first-letter" onclick="toggleFirstLetter()">Chữ cái đầu</button>
-              <button onclick="showAll()">Hiện tất cả</button>
+              <button id="btn-show-all" onclick="toggleShowAll()">Hiện tất cả</button>
             </div>
           </div>
 

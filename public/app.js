@@ -1,11 +1,31 @@
+// ── Theme ─────────────────────────────────────────────────
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme)
+  document.getElementById('btn-theme').textContent = theme === 'light' ? '🌙' : '☀️'
+}
+
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light'
+  localStorage.setItem('theme', next)
+  applyTheme(next)
+}
+
+applyTheme(localStorage.getItem('theme') || 'dark')
+
+// ─────────────────────────────────────────────────────────
+
 let segments = []
 let cur = 0
 let doneSets = new Set()
+let segmentResults = new Map()  // i → {ok, fail, skip}
+let summaryShown = false
 
 // Word-by-word dictation state
 let wordStates = []
 let wordIdx = 0
 let firstLetterMode = false
+let showAllMode = false
 
 // Playback control
 let autoContinue = true
@@ -85,6 +105,8 @@ function onError(msg) {
 function onDone({ vid, transcript, title }) {
   segments = transcript
   doneSets = new Set()
+  segmentResults = new Map()
+  summaryShown = false
 
   video.src = `/video/${vid}.mp4`
   video.load()
@@ -164,7 +186,9 @@ function goTo(i, seekVideo = true) {
   wordStates = buildWordStates(segments[i])
   wordIdx = 0
   firstLetterMode = false
+  showAllMode = false
   document.getElementById('btn-first-letter').textContent = 'Chữ cái đầu'
+  document.getElementById('btn-show-all').textContent = 'Hiện tất cả'
   document.getElementById('dict-input').value = ''
   document.getElementById('match-label').textContent = ''
   renderWordGrid()
@@ -204,11 +228,13 @@ function renderWordGrid() {
     if (w.status === 'skip') {
       return `<span class="wchip skip">${escHtml(w.ref)}</span>`
     }
-    // pending — show dots or first-letter hint
+    // pending — show dots, first-letter hint, or full word
     const isCurrent = i === wordIdx
-    const display = firstLetterMode
-      ? escHtml(w.ref[0] + '•'.repeat(Math.max(0, w.len - 1)))
-      : '•'.repeat(w.len)
+    const display = showAllMode
+      ? escHtml(w.ref)
+      : firstLetterMode
+        ? escHtml(w.ref[0] + '•'.repeat(Math.max(0, w.len - 1)))
+        : '•'.repeat(w.len)
     return `<span class="wchip pending${isCurrent ? ' current' : ''}">${display}</span>`
   }).join('')
 }
@@ -255,15 +281,22 @@ function submitWord(typed) {
 }
 
 function finishSegment() {
-  const ok  = wordStates.filter(w => w.status === 'ok').length
-  const pct = Math.round(ok / wordStates.length * 100)
+  const ok   = wordStates.filter(w => w.status === 'ok').length
+  const fail = wordStates.filter(w => w.status === 'fail').length
+  const skip = wordStates.filter(w => w.status === 'skip').length
+  const pct  = Math.round(ok / wordStates.length * 100)
+
   document.getElementById('match-label').textContent = `Khớp: ${pct}%`
+
+  // Record result for this segment (overwrite if retried)
+  segmentResults.set(cur, { ok, fail, skip })
 
   if (pct === 100) {
     doneSets.add(cur)
     const tseg = document.getElementById(`tseg-${cur}`)
     if (tseg) {
       tseg.classList.add('done')
+      tseg.classList.remove('active')  // fix: remove active highlight when done
       tseg.querySelector('.ts-text')?.classList.remove('ts-blur')
     }
     updateStats()
@@ -274,6 +307,13 @@ function finishSegment() {
       goTo(cur + 1)
       video.play()
     }, 800)
+  }
+
+  // Show summary once when all segments have been attempted
+  if (!summaryShown && segmentResults.size === segments.length) {
+    summaryShown = true
+    const delay = (autoContinue && cur + 1 < segments.length) ? 1000 : 400
+    setTimeout(showScoreSummary, delay)
   }
 }
 
@@ -300,14 +340,48 @@ function toggleFirstLetter() {
   renderWordGrid()
 }
 
-function showAll() {
-  wordStates.forEach(w => {
-    if (w.status === 'pending') w.status = 'skip'
-  })
-  wordIdx = wordStates.length
-  document.getElementById('dict-input').value = ''
+function toggleShowAll() {
+  showAllMode = !showAllMode
+  document.getElementById('btn-show-all').textContent = showAllMode ? 'Ẩn tất cả' : 'Hiện tất cả'
   renderWordGrid()
-  updateMatchLabel()
+}
+
+// ── Score summary ─────────────────────────────────────────
+
+function showScoreSummary() {
+  let totalOk = 0, totalFail = 0, totalSkip = 0
+  segmentResults.forEach(r => {
+    totalOk  += r.ok
+    totalFail += r.fail
+    totalSkip += r.skip
+  })
+  const total = totalOk + totalFail + totalSkip
+  const pct   = total > 0 ? Math.round(totalOk / total * 100) : 0
+
+  const gradeMap = [
+    [95, 'S', '#f59e0b'],
+    [85, 'A', '#22c55e'],
+    [70, 'B', '#6366f1'],
+    [55, 'C', '#f97316'],
+    [0,  'D', '#ef4444'],
+  ]
+  const [, letter, color] = gradeMap.find(([min]) => pct >= min)
+
+  const grade = document.getElementById('score-grade')
+  grade.textContent = letter
+  grade.style.setProperty('--grade-color', color)
+
+  document.getElementById('score-pct').textContent  = `${pct}%`
+  document.getElementById('sc-ok').textContent      = totalOk
+  document.getElementById('sc-fail').textContent    = totalFail
+  document.getElementById('sc-skip').textContent    = totalSkip
+  document.getElementById('sc-segs').textContent    = `${doneSets.size}/${segments.length}`
+
+  document.getElementById('score-modal').style.display = 'flex'
+}
+
+function closeScoreModal() {
+  document.getElementById('score-modal').style.display = 'none'
 }
 
 // ── Tabs ─────────────────────────────────────────────────
