@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning English Video</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="header">
+    <span class="logo">🎓 Learning English</span>
+    <div class="url-bar">
+      <input id="url-input" type="url" placeholder="Paste YouTube URL vào đây...">
+      <button id="btn-process" onclick="startProcess()">Bắt đầu</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Landing -->
+    <div id="screen-home" class="screen-home">
+      <div class="home-inner">
+        <h2>Luyện nghe tiếng Anh qua video</h2>
+        <p>Dán link YouTube, hệ thống tự tải video và tạo transcript.<br>
+           Nghe từng câu và gõ lại để kiểm tra.</p>
+        <div class="home-steps">
+          <div class="step"><span>1</span>Paste URL YouTube</div>
+          <div class="step"><span>2</span>Đợi tải + phân tích</div>
+          <div class="step"><span>3</span>Nghe & gõ theo</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div id="screen-progress" class="screen-progress" style="display:none">
+      <div class="progress-box">
+        <div class="spinner"></div>
+        <p id="progress-msg">Đang xử lý...</p>
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <p class="progress-note">Lần đầu chạy sẽ tải model AI (~142MB)</p>
+      </div>
+    </div>
+
+    <!-- Player -->
+    <div id="screen-player" class="screen-player" style="display:none">
+      <div class="left-panel">
+        <video id="video" controls></video>
+
+        <div class="dictation-box">
+          <div class="dict-header">
+            <div class="nav-group">
+              <button onclick="prevSeg()" title="Câu trước">◀</button>
+              <span id="seg-counter">-</span>
+              <button onclick="nextSeg()" title="Câu tiếp">▶</button>
+              <button onclick="replaySeg()" title="Nghe lại">↺</button>
+            </div>
+            <div class="action-group">
+              <span id="match-label"></span>
+              <button id="btn-hint" onclick="toggleHint()">Gợi ý</button>
+              <button onclick="showAnswer()">Đáp án</button>
+            </div>
+          </div>
+
+          <div id="hint-text" class="hint-text" style="display:none"></div>
+
+          <input id="dict-input" type="text"
+            placeholder="Nghe và gõ những gì bạn nghe được... (Enter để kiểm tra)"
+            onkeydown="onInputKey(event)"
+            autocomplete="off" autocorrect="off"
+            autocapitalize="off" spellcheck="false">
+
+          <div id="word-result" class="word-result"></div>
+        </div>
+      </div>
+
+      <div class="right-panel">
+        <div class="transcript-header">
+          Transcript
+          <span id="transcript-stats"></span>
+        </div>
+        <div id="transcript-list" class="transcript-list"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
