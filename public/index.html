@@ -54,32 +54,42 @@
               <span id="seg-counter">-</span>
               <button onclick="nextSeg()" title="Câu tiếp">▶</button>
               <button onclick="replaySeg()" title="Nghe lại">↺</button>
+              <button id="btn-auto" class="btn-active" onclick="toggleAutoContinue()" title="Tự động tiếp sau khi gõ xong">Tự động tiếp</button>
             </div>
             <div class="action-group">
               <span id="match-label"></span>
-              <button id="btn-hint" onclick="toggleHint()">Gợi ý</button>
-              <button onclick="showAnswer()">Đáp án</button>
+              <button id="btn-first-letter" onclick="toggleFirstLetter()">Chữ cái đầu</button>
+              <button onclick="showAll()">Hiện tất cả</button>
             </div>
           </div>
 
-          <div id="hint-text" class="hint-text" style="display:none"></div>
-
           <input id="dict-input" type="text"
-            placeholder="Nghe và gõ những gì bạn nghe được... (Enter để kiểm tra)"
+            placeholder="Gõ từng từ, nhấn Dấu cách để kiểm tra..."
+            oninput="onInputChange(event)"
             onkeydown="onInputKey(event)"
             autocomplete="off" autocorrect="off"
             autocapitalize="off" spellcheck="false">
 
-          <div id="word-result" class="word-result"></div>
+          <div id="word-grid" class="word-grid"></div>
         </div>
       </div>
 
       <div class="right-panel">
-        <div class="transcript-header">
-          Transcript
-          <span id="transcript-stats"></span>
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="transcript" onclick="switchTab('transcript')">Transcript</button>
+          <button class="tab-btn" data-tab="history" onclick="switchTab('history')">Lịch sử</button>
         </div>
-        <div id="transcript-list" class="transcript-list"></div>
+
+        <div id="tab-transcript" class="tab-pane">
+          <div class="transcript-header">
+            <span id="transcript-stats"></span>
+          </div>
+          <div id="transcript-list" class="transcript-list"></div>
+        </div>
+
+        <div id="tab-history" class="tab-pane" style="display:none">
+          <div id="history-list" class="history-list"></div>
+        </div>
       </div>
     </div>
   </main>

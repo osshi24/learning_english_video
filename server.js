@@ -106,8 +106,10 @@ app.post('/api/process', (req, res) => {
   const mp4 = path.join(DOWNLOADS, `${vid}.mp4`)
   const jsonFile = path.join(DOWNLOADS, `${vid}.json`)
   if (fs.existsSync(mp4) && fs.existsSync(jsonFile)) {
-    const transcript = JSON.parse(fs.readFileSync(jsonFile, 'utf8'))
-    return res.json({ ok: true, cached: true, vid, transcript })
+    const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'))
+    const transcript = Array.isArray(data) ? data : data.segments
+    const title = Array.isArray(data) ? null : data.title
+    return res.json({ ok: true, cached: true, vid, transcript, title })
   }
 
   res.json({ ok: true, cached: false })
@@ -138,10 +140,18 @@ async function run(url, sid) {
     emit(sid, { type: 'step', msg: 'Đang nhận dạng giọng nói... (lần đầu tải model ~150MB)' })
     const transcript = await transcribeAudio(wav)
 
-    fs.writeFileSync(jsonFile, JSON.stringify(transcript, null, 2))
+    // Get video title from yt-dlp
+    let title = null
+    try {
+      const dl2 = await getYtDlp()
+      const out = await dl2.execPromise([url, '--get-title', '--no-playlist'])
+      title = out.trim().split('\n')[0] || null
+    } catch {}
+
+    fs.writeFileSync(jsonFile, JSON.stringify({ url, title, processedAt: Date.now(), segments: transcript }, null, 2))
     try { fs.unlinkSync(wav) } catch {}
 
-    emit(sid, { type: 'done', vid, transcript })
+    emit(sid, { type: 'done', vid, transcript, title })
   } catch (err) {
     emit(sid, { type: 'error', msg: err.message })
   }
@@ -206,6 +216,35 @@ async function transcribeAudio(wavPath) {
       text: c.text.trim(),
     }))
 }
+
+app.get('/api/history', (req, res) => {
+  try {
+    const items = fs.readdirSync(DOWNLOADS)
+      .filter(f => f.endsWith('.json'))
+      .map(f => {
+        const vid = f.replace('.json', '')
+        const mp4 = path.join(DOWNLOADS, `${vid}.mp4`)
+        if (!fs.existsSync(mp4)) return null
+        try {
+          const data = JSON.parse(fs.readFileSync(path.join(DOWNLOADS, f), 'utf8'))
+          const isNew = !Array.isArray(data)
+          const stat = fs.statSync(path.join(DOWNLOADS, f))
+          return {
+            vid,
+            url: isNew ? data.url : `https://www.youtube.com/watch?v=${vid}`,
+            title: isNew ? data.title : null,
+            processedAt: isNew ? data.processedAt : stat.mtimeMs,
+            segmentCount: isNew ? data.segments.length : data.length,
+          }
+        } catch { return null }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.processedAt - a.processedAt)
+    res.json(items)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
 
 app.listen(PORT, () => {
   console.log(`\n🎓 Learning English Video`)

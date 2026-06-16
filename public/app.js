@@ -1,7 +1,14 @@
 let segments = []
 let cur = 0
-let hintOn = false
 let doneSets = new Set()
+
+// Word-by-word dictation state
+let wordStates = []
+let wordIdx = 0
+let firstLetterMode = false
+
+// Playback control
+let autoContinue = true
 
 const video = document.getElementById('video')
 
@@ -24,7 +31,6 @@ async function startProcess() {
   showScreen('progress')
   setFill(5)
 
-  // Open SSE stream before sending request to avoid race condition
   const es = new EventSource(`/api/events/${sid}`)
   es.onmessage = e => {
     const d = JSON.parse(e.data)
@@ -66,9 +72,9 @@ function setFill(pct) {
 
 function onStep(msg) {
   document.getElementById('progress-msg').textContent = msg
-  if (msg.includes('tải video'))   setFill(25)
-  if (msg.includes('audio'))        setFill(55)
-  if (msg.includes('nhận dạng'))   setFill(80)
+  if (msg.includes('tải video'))  setFill(25)
+  if (msg.includes('audio'))       setFill(55)
+  if (msg.includes('nhận dạng'))  setFill(80)
 }
 
 function onError(msg) {
@@ -76,7 +82,7 @@ function onError(msg) {
   alert('Lỗi: ' + msg)
 }
 
-function onDone({ vid, transcript }) {
+function onDone({ vid, transcript, title }) {
   segments = transcript
   doneSets = new Set()
 
@@ -86,22 +92,34 @@ function onDone({ vid, transcript }) {
   renderTranscript()
   goTo(0)
   showScreen('player')
+  switchTab('transcript')
 
-  // Highlight segment as video plays
-  video.addEventListener('timeupdate', syncHighlight)
+  video.addEventListener('timeupdate', onTimeUpdate)
+}
+
+function onTimeUpdate() {
+  // Auto-pause at segment end — check before syncHighlight to avoid cur advancing
+  if (!video.paused && segments[cur] && video.currentTime >= segments[cur].end) {
+    video.pause()
+    document.getElementById('dict-input').focus()
+    return
+  }
+  syncHighlight()
 }
 
 // ── Transcript panel ──────────────────────────────────────
 
 function renderTranscript() {
   const list = document.getElementById('transcript-list')
-  list.innerHTML = segments.map((s, i) => `
-    <div class="tseg" id="tseg-${i}" onclick="clickSeg(${i})">
-      <div class="ts-time">${fmt(s.start)}</div>
-      <div class="ts-text">${escHtml(s.text)}</div>
-    </div>
-  `).join('')
-
+  list.innerHTML = segments.map((s, i) => {
+    const done = doneSets.has(i)
+    return `
+      <div class="tseg${done ? ' done' : ''}" id="tseg-${i}" onclick="clickSeg(${i})">
+        <div class="ts-time">${fmt(s.start)}</div>
+        <div class="ts-text${done ? '' : ' ts-blur'}">${escHtml(s.text)}</div>
+      </div>
+    `
+  }).join('')
   updateStats()
 }
 
@@ -111,10 +129,10 @@ function updateStats() {
 }
 
 function syncHighlight() {
-  // Don't hijack segment while user is actively typing or has result showing
+  if (video.paused) return  // Don't shift segment while paused (post-pause timeupdate)
+
   const input = document.getElementById('dict-input')
-  const result = document.getElementById('word-result')
-  if (input.value.trim() || result.children.length > 0) return
+  if (input.value.trim() || wordIdx > 0) return
 
   const t = video.currentTime
   const i = segments.findIndex(s => t >= s.start && t < s.end)
@@ -133,7 +151,6 @@ function goTo(i, seekVideo = true) {
   if (i < 0 || i >= segments.length) return
   cur = i
 
-  // Update active highlight in transcript
   document.querySelectorAll('.tseg').forEach(el => el.classList.remove('active'))
   const el = document.getElementById(`tseg-${i}`)
   if (el) {
@@ -143,14 +160,14 @@ function goTo(i, seekVideo = true) {
 
   if (seekVideo) video.currentTime = segments[i].start
 
-  // Reset dictation state
+  // Reset dictation
+  wordStates = buildWordStates(segments[i])
+  wordIdx = 0
+  firstLetterMode = false
+  document.getElementById('btn-first-letter').textContent = 'Chữ cái đầu'
   document.getElementById('dict-input').value = ''
-  document.getElementById('word-result').innerHTML = ''
   document.getElementById('match-label').textContent = ''
-  document.getElementById('hint-text').style.display = 'none'
-  document.getElementById('hint-text').style.color = ''
-  document.getElementById('btn-hint').textContent = 'Gợi ý'
-  hintOn = false
+  renderWordGrid()
 
   document.getElementById('seg-counter').textContent = `${i + 1} / ${segments.length}`
   document.getElementById('dict-input').focus()
@@ -164,75 +181,195 @@ function replaySeg() {
   video.play()
 }
 
-// ── Dictation ─────────────────────────────────────────────
+// ── Word-grid dictation ───────────────────────────────────
 
-function onInputKey(e) {
-  if (e.key === 'Enter') checkAnswer()
+function buildWordStates(seg) {
+  return seg.text.trim().split(/\s+/).map(ref => ({
+    ref,
+    len: ref.length,
+    status: 'pending',
+    userInput: ''
+  }))
 }
 
-function checkAnswer() {
-  const input = document.getElementById('dict-input').value
-  if (!input.trim()) return
-
-  const seg = segments[cur]
-  const words = compareWords(input, seg.text)
-  const okCount = words.filter(w => w.status === 'ok').length
-  const pct = Math.round(okCount / words.length * 100)
-
-  document.getElementById('match-label').textContent = `Khớp: ${pct}%`
-
-  document.getElementById('word-result').innerHTML = words.map(w => {
-    const title = w.status === 'fail' ? ` title="Bạn gõ: ${escAttr(w.input)}"` : ''
-    return `<span class="chip ${w.status}"${title}>${escHtml(w.ref)}</span>`
+function renderWordGrid() {
+  const grid = document.getElementById('word-grid')
+  grid.innerHTML = wordStates.map((w, i) => {
+    if (w.status === 'ok') {
+      return `<span class="wchip ok">${escHtml(w.ref)}</span>`
+    }
+    if (w.status === 'fail') {
+      return `<span class="wchip fail" title="Bạn gõ: ${escAttr(w.userInput)}">${escHtml(w.ref)}</span>`
+    }
+    if (w.status === 'skip') {
+      return `<span class="wchip skip">${escHtml(w.ref)}</span>`
+    }
+    // pending — show dots or first-letter hint
+    const isCurrent = i === wordIdx
+    const display = firstLetterMode
+      ? escHtml(w.ref[0] + '•'.repeat(Math.max(0, w.len - 1)))
+      : '•'.repeat(w.len)
+    return `<span class="wchip pending${isCurrent ? ' current' : ''}">${display}</span>`
   }).join('')
+}
+
+function onInputChange(e) {
+  const val = e.target.value
+  if (val.endsWith(' ')) {
+    const typed = val.trim()
+    e.target.value = ''
+    submitWord(typed)
+  }
+}
+
+function onInputKey(e) {
+  if (e.key === 'Enter') {
+    const typed = document.getElementById('dict-input').value.trim()
+    document.getElementById('dict-input').value = ''
+    submitWord(typed)
+  }
+}
+
+function submitWord(typed) {
+  if (wordIdx >= wordStates.length) return
+
+  const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const w = wordStates[wordIdx]
+
+  if (!typed) {
+    w.status = 'skip'
+    w.userInput = ''
+  } else {
+    w.userInput = typed
+    w.status = norm(typed) === norm(w.ref) ? 'ok' : 'fail'
+  }
+  wordIdx++
+
+  renderWordGrid()
+
+  if (wordIdx >= wordStates.length) {
+    finishSegment()
+  } else {
+    updateMatchLabel()
+  }
+}
+
+function finishSegment() {
+  const ok  = wordStates.filter(w => w.status === 'ok').length
+  const pct = Math.round(ok / wordStates.length * 100)
+  document.getElementById('match-label').textContent = `Khớp: ${pct}%`
 
   if (pct === 100) {
     doneSets.add(cur)
-    document.getElementById(`tseg-${cur}`)?.classList.add('done')
+    const tseg = document.getElementById(`tseg-${cur}`)
+    if (tseg) {
+      tseg.classList.add('done')
+      tseg.querySelector('.ts-text')?.classList.remove('ts-blur')
+    }
     updateStats()
-    setTimeout(nextSeg, 600)
+  }
+
+  if (autoContinue && cur + 1 < segments.length) {
+    setTimeout(() => {
+      goTo(cur + 1)
+      video.play()
+    }, 800)
   }
 }
 
-function compareWords(input, ref) {
-  const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const refWords = ref.trim().split(/\s+/)
-  const inWords  = input.trim().split(/\s+/)
+function toggleAutoContinue() {
+  autoContinue = !autoContinue
+  const btn = document.getElementById('btn-auto')
+  btn.classList.toggle('btn-active', autoContinue)
+}
 
-  return refWords.map((rw, i) => {
-    const iw  = inWords[i] || ''
-    const status = !iw ? 'skip' : norm(iw) === norm(rw) ? 'ok' : 'fail'
-    return { ref: rw, input: iw, status }
+function updateMatchLabel() {
+  const checked = wordStates.filter(w => w.status !== 'pending')
+  if (!checked.length) { document.getElementById('match-label').textContent = ''; return }
+  const ok  = checked.filter(w => w.status === 'ok').length
+  const pct = Math.round(ok / wordStates.length * 100)
+  document.getElementById('match-label').textContent = `Khớp: ${pct}%`
+}
+
+// ── Hint controls ─────────────────────────────────────────
+
+function toggleFirstLetter() {
+  firstLetterMode = !firstLetterMode
+  document.getElementById('btn-first-letter').textContent =
+    firstLetterMode ? 'Ẩn chữ đầu' : 'Chữ cái đầu'
+  renderWordGrid()
+}
+
+function showAll() {
+  wordStates.forEach(w => {
+    if (w.status === 'pending') w.status = 'skip'
   })
+  wordIdx = wordStates.length
+  document.getElementById('dict-input').value = ''
+  renderWordGrid()
+  updateMatchLabel()
 }
 
-// ── Hint / Answer ─────────────────────────────────────────
+// ── Tabs ─────────────────────────────────────────────────
 
-function toggleHint() {
-  hintOn = !hintOn
-  const hintEl = document.getElementById('hint-text')
-  if (hintOn) {
-    const seg = segments[cur]
-    hintEl.textContent = seg.text
-      .split(/\s+/)
-      .map(w => w[0] + '•'.repeat(Math.max(0, w.length - 1)))
-      .join('  ')
-    hintEl.style.color = ''
-    hintEl.style.display = 'block'
-    document.getElementById('btn-hint').textContent = 'Ẩn gợi ý'
-  } else {
-    hintEl.style.display = 'none'
-    document.getElementById('btn-hint').textContent = 'Gợi ý'
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tab)
+  })
+  document.getElementById('tab-transcript').style.display = tab === 'transcript' ? 'flex' : 'none'
+  document.getElementById('tab-history').style.display    = tab === 'history'    ? 'flex' : 'none'
+  if (tab === 'history') loadHistory()
+}
+
+async function loadHistory() {
+  const list = document.getElementById('history-list')
+  list.innerHTML = '<div class="history-empty">Đang tải...</div>'
+  try {
+    const items = await fetch('/api/history').then(r => r.json())
+    if (!items.length) {
+      list.innerHTML = '<div class="history-empty">Chưa có video nào</div>'
+      return
+    }
+    list.innerHTML = items.map(item => `
+      <div class="hitem" onclick="loadFromHistory('${escAttr(item.url)}', '${item.vid}')">
+        <img class="h-thumb" src="https://img.youtube.com/vi/${item.vid}/mqdefault.jpg"
+             onerror="this.style.display='none'" loading="lazy">
+        <div class="h-info">
+          <div class="h-title">${escHtml(item.title || item.vid)}</div>
+          <div class="h-meta">${item.segmentCount} câu · ${fmtDate(item.processedAt)}</div>
+        </div>
+      </div>
+    `).join('')
+  } catch {
+    list.innerHTML = '<div class="history-empty">Không tải được lịch sử</div>'
   }
 }
 
-function showAnswer() {
-  const hintEl = document.getElementById('hint-text')
-  hintEl.textContent = segments[cur].text
-  hintEl.style.color = '#a5b4fc'
-  hintEl.style.display = 'block'
-  hintOn = false
-  document.getElementById('btn-hint').textContent = 'Gợi ý'
+async function loadFromHistory(url, vid) {
+  showScreen('progress')
+  setFill(10)
+  try {
+    const res = await fetch('/api/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, sid: 'hist_' + vid }),
+    })
+    const data = await res.json()
+    if (data.cached) {
+      document.getElementById('url-input').value = url
+      onDone(data)
+    }
+  } catch {
+    showScreen('home')
+  }
+}
+
+function fmtDate(ts) {
+  const diff = Date.now() - ts
+  if (diff < 86400000)   return 'Hôm nay'
+  if (diff < 172800000)  return 'Hôm qua'
+  const d = new Date(ts)
+  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
 }
 
 // ── Helpers ───────────────────────────────────────────────
@@ -244,7 +381,7 @@ function fmt(secs) {
 }
 
 function escHtml(s) {
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 }
 
 function escAttr(s) {
