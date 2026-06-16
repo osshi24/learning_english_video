@@ -284,6 +284,30 @@ body {
 }
 .nav-group button:hover, .action-group button:hover { border-color: var(--accent); }
 
+.speed-group {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.speed-group button {
+  background: var(--surf2);
+  border: none;
+  border-right: 1px solid var(--border);
+  color: var(--muted);
+  padding: 5px 7px;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background .1s, color .1s;
+}
+.speed-group button:last-child { border-right: none; }
+.speed-group button:hover { color: var(--text); }
+.speed-group button.btn-active {
+  background: rgba(99,102,241,.18) !important;
+  color: var(--accent) !important;
+}
+
 .btn-active {
   background: rgba(99,102,241,.18) !important;
   border-color: var(--accent) !important;

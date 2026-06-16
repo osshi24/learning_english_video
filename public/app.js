@@ -317,6 +317,13 @@ function finishSegment() {
   }
 }
 
+function setSpeed(val) {
+  video.playbackRate = parseFloat(val)
+  document.querySelectorAll('#speed-group button').forEach(btn => {
+    btn.classList.toggle('btn-active', parseFloat(btn.textContent) === parseFloat(val))
+  })
+}
+
 function toggleAutoContinue() {
   autoContinue = !autoContinue
   const btn = document.getElementById('btn-auto')
