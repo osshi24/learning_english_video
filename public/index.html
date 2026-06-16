@@ -11,24 +11,39 @@
 <div class="app">
   <header class="header">
     <span class="logo">🎓 Learning English</span>
-    <div class="url-bar">
-      <input id="url-input" type="url" placeholder="Paste URL video vào đây...">
-      <button id="btn-process" onclick="startProcess()">Bắt đầu</button>
+    <button id="btn-new-video" class="btn-new-video" style="display:none" onclick="showScreen('home')">＋ Video mới</button>
+    <div class="header-right">
+      <span id="header-title" class="header-title"></span>
+      <button id="btn-theme" onclick="toggleTheme()" title="Đổi giao diện">🌙</button>
     </div>
-    <button id="btn-theme" onclick="toggleTheme()" title="Đổi giao diện">🌙</button>
   </header>
 
   <main id="main">
     <!-- Landing -->
     <div id="screen-home" class="screen-home">
-      <div class="home-inner">
+      <!-- Hero: URL input -->
+      <div class="home-hero">
+        <div class="home-url-bar">
+          <input id="url-input" type="url" placeholder="Paste URL video vào đây..."
+            onkeydown="if(event.key==='Enter') startProcess()">
+          <button id="btn-process" onclick="startProcess()">Bắt đầu</button>
+        </div>
+      </div>
+
+      <!-- Content below -->
+      <div class="home-body">
         <h2>Luyện nghe tiếng Anh qua video</h2>
-        <p>Dán link YouTube, hệ thống tự tải video và tạo transcript.<br>
-           Nghe từng câu và gõ lại để kiểm tra.</p>
+        <p>Dán link video, hệ thống tự tải và tạo transcript. Nghe từng câu và gõ lại để kiểm tra.</p>
+
         <div class="home-steps">
-          <div class="step"><span>1</span>Paste URL YouTube</div>
+          <div class="step"><span>1</span>Paste URL video</div>
           <div class="step"><span>2</span>Đợi tải + phân tích</div>
           <div class="step"><span>3</span>Nghe & gõ theo</div>
+        </div>
+
+        <div class="home-history" id="home-history" style="display:none">
+          <div class="home-history-title">Video đã xử lý</div>
+          <div id="home-history-list" class="home-history-list"></div>
         </div>
       </div>
     </div>

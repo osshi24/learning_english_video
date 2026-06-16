@@ -264,7 +264,7 @@ app.get('/api/history', (req, res) => {
   }
 })
 
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`\n🎓 Learning English Video`)
   console.log(`→ Mở trình duyệt: http://localhost:${PORT}\n`)
 })

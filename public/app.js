@@ -12,6 +12,7 @@ function toggleTheme() {
 }
 
 applyTheme(localStorage.getItem('theme') || 'dark')
+loadHomeHistory()
 
 // ─────────────────────────────────────────────────────────
 
@@ -84,6 +85,31 @@ function showScreen(name) {
   document.getElementById('screen-progress').style.display = name === 'progress' ? '' : 'none'
   document.getElementById('screen-player').style.display   = name === 'player'   ? 'grid' : 'none'
   document.getElementById('btn-process').disabled = name === 'progress'
+
+  const isPlayer = name === 'player'
+  document.getElementById('btn-new-video').style.display = isPlayer ? '' : 'none'
+
+  if (name === 'home') loadHomeHistory()
+}
+
+async function loadHomeHistory() {
+  try {
+    const items = await fetch('/api/history').then(r => r.json())
+    const wrap = document.getElementById('home-history')
+    const list = document.getElementById('home-history-list')
+    if (!items.length) { wrap.style.display = 'none'; return }
+    wrap.style.display = ''
+    list.innerHTML = items.map(item => `
+      <div class="hitem" onclick="loadFromHistory('${escAttr(item.url)}', '${item.vid}')">
+        <img class="h-thumb" src="https://img.youtube.com/vi/${item.vid}/mqdefault.jpg"
+             onerror="this.style.display='none'" loading="lazy">
+        <div class="h-info">
+          <div class="h-title">${escHtml(item.title || item.vid)}</div>
+          <div class="h-meta">${item.segmentCount} câu · ${fmtDate(item.processedAt)}</div>
+        </div>
+      </div>
+    `).join('')
+  } catch {}
 }
 
 function setFill(pct) {
@@ -108,6 +134,7 @@ function onDone({ vid, transcript, title }) {
   segmentResults = new Map()
   summaryShown = false
 
+  document.getElementById('header-title').textContent = title || ''
   video.src = `/video/${vid}.mp4`
   video.load()
 
