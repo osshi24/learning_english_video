@@ -226,12 +226,24 @@ async function transcribeAudio(wavPath) {
 
   const chunks = result.chunks || []
   return chunks
-    .filter(c => c.text && c.text.trim())
+    .map(c => {
+      // Strip Whisper noise markers: [Music], [Applause], ♪, *, _
+      const cleaned = (c.text || '')
+        .replace(/\[.*?\]/g, '')
+        .replace(/[♪♫*_]/g, '')
+        .trim()
+      return { ...c, _cleaned: cleaned }
+    })
+    .filter(c => {
+      // Keep only chunks that have at least 2 real words (letters only)
+      const words = c._cleaned.match(/[a-zA-Z']+/g) || []
+      return words.length >= 2
+    })
     .map((c, i) => ({
       id: i,
       start: c.timestamp[0] ?? 0,
       end: c.timestamp[1] ?? (c.timestamp[0] + 3),
-      text: c.text.trim(),
+      text: c._cleaned,
     }))
 }
 
