@@ -2,6 +2,7 @@ const express = require('express')
 const path = require('path')
 const fs = require('fs')
 const https = require('https')
+const crypto = require('crypto')
 const { execSync } = require('child_process')
 const YTDlpWrap = require('yt-dlp-wrap').default
 const ffmpeg = require('fluent-ffmpeg')
@@ -118,15 +119,16 @@ app.post('/api/process', (req, res) => {
 
 async function run(url, sid) {
   try {
+    const normalized = normalizeUrl(url)
     const vid = getVideoId(url)
     const mp4 = path.join(DOWNLOADS, `${vid}.mp4`)
     const wav = path.join(DOWNLOADS, `${vid}.wav`)
     const jsonFile = path.join(DOWNLOADS, `${vid}.json`)
 
-    emit(sid, { type: 'step', msg: 'Đang tải video từ YouTube...' })
+    emit(sid, { type: 'step', msg: 'Đang tải video...' })
     const dl = await getYtDlp()
     await dl.execPromise([
-      url,
+      normalized,
       '-o', mp4,
       '-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best',
       '--merge-output-format', 'mp4',
@@ -144,7 +146,7 @@ async function run(url, sid) {
     let title = null
     try {
       const dl2 = await getYtDlp()
-      const out = await dl2.execPromise([url, '--get-title', '--no-playlist'])
+      const out = await dl2.execPromise([normalized, '--get-title', '--no-playlist'])
       title = out.trim().split('\n')[0] || null
     } catch {}
 
@@ -157,9 +159,25 @@ async function run(url, sid) {
   }
 }
 
+function normalizeUrl(url) {
+  // douyin.com/jingxuan?modal_id=ID → douyin.com/video/ID
+  const douyinModal = url.match(/douyin\.com\/jingxuan\?.*modal_id=(\d+)/)
+  if (douyinModal) return `https://www.douyin.com/video/${douyinModal[1]}`
+  return url
+}
+
 function getVideoId(url) {
-  const m = url.match(/(?:youtu\.be\/|[?&]v=)([a-zA-Z0-9_-]{11})/)
-  return m ? m[1] : `vid_${Date.now()}`
+  const normalized = normalizeUrl(url)
+  // YouTube: keep human-readable ID for existing cache compatibility
+  const yt = normalized.match(
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|v\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  )
+  if (yt) return yt[1]
+  // Douyin video URL
+  const dy = normalized.match(/douyin\.com\/video\/(\d+)/)
+  if (dy) return `dy_${dy[1]}`
+  // Other platforms: stable hash of URL
+  return crypto.createHash('sha1').update(normalized.trim()).digest('hex').slice(0, 12)
 }
 
 function extractAudio(src, dest) {
