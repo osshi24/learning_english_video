@@ -439,12 +439,15 @@ async function deleteVideo(vid) {
   if (!confirm('Xoá video này? File mp4 và transcript sẽ bị xoá.')) return
   try {
     const res = await fetch(`/api/history/${vid}`, { method: 'DELETE' })
-    if (!res.ok) throw new Error()
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      throw new Error(`HTTP ${res.status}: ${body.error || 'unknown'}`)
+    }
     loadHomeHistory()
-    const histTab = document.getElementById('history-list')
-    if (histTab) loadHistory()
-  } catch {
-    alert('Xoá thất bại')
+    loadHistory()
+  } catch (err) {
+    console.error('deleteVideo failed:', err)
+    alert(`Xoá thất bại — ${err.message}\n\nThử restart server: Ctrl+C rồi npm start`)
   }
 }
 

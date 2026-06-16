@@ -1,48 +1,41 @@
 # Setup
 
-## Mac
+## Yêu cầu
 
-1. Cài Xcode Command Line Tools (nếu chưa có):
-   ```
-   xcode-select --install
-   ```
+- **Node.js 18+** — tải tại <https://nodejs.org>
+- Kết nối internet lần đầu (tải Whisper model + yt-dlp binary tự động)
 
-2. Cài Node.js 18+ từ https://nodejs.org
+## Chạy
 
-3. Chạy:
-   ```
-   npm install
-   npm start
-   ```
+```bash
+npm install
+npm start
+```
 
-## Windows
-
-1. Cài Node.js 18+ từ https://nodejs.org
-
-2. Cài Visual Studio Build Tools (cần để compile whisper.cpp):
-   - Tải tại: https://aka.ms/vs/17/release/vs_BuildTools.exe
-   - Tick chọn: **Desktop development with C++**
-
-3. Cài CMake từ https://cmake.org/download  
-   (tick "Add to PATH" khi cài)
-
-4. Mở terminal, chạy:
-   ```
-   npm install
-   npm start
-   ```
+Mở trình duyệt: <http://localhost:3000>
 
 ## Lần đầu chạy
 
-- `npm install` mất **5-10 phút** vì phải compile whisper.cpp
-- Lần đầu xử lý video: tải model AI ~142MB (cần internet, chỉ 1 lần)
-- Các lần sau dùng cache, nhanh hơn nhiều
+| Bước | Thời gian | Ghi chú |
+| --- | --- | --- |
+| `npm install` | 1–3 phút | Tải các package JS (không cần compile) |
+| Khởi động server | vài giây | Tự tải yt-dlp binary ~10MB nếu chưa có |
+| Xử lý video đầu tiên | 1–2 phút | Tải Whisper model ~150MB (chỉ 1 lần duy nhất) |
 
-## Sử dụng
+Từ lần thứ 2: video đã xử lý dùng cache, gần như tức thì.
 
-Mở http://localhost:3000 → Paste YouTube URL → Bắt đầu
+## Hệ điều hành
 
-**Phím tắt trong trang:**
-- `←` / `→`: câu trước / tiếp
-- `R`: nghe lại câu hiện tại
-- `Enter` (trong ô gõ): kiểm tra đáp án
+| OS | Trạng thái |
+| --- | --- |
+| macOS (Intel + Apple Silicon) | ✅ |
+| Linux (x64) | ✅ |
+| Windows 10/11 | ✅ |
+
+**Windows**: nếu lỗi ffmpeg, tải Visual C++ Redistributable:
+<https://aka.ms/vs/17/release/vc_redist.x64.exe>
+
+## Thư mục dữ liệu
+
+- `downloads/` — video đã tải và transcript (tạo tự động, không commit)
+- `bin/` — yt-dlp binary (tải tự động, không commit)
