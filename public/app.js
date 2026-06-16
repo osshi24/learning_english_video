@@ -135,6 +135,7 @@ function onDone({ vid, transcript, title }) {
   summaryShown = false
 
   document.getElementById('header-title').textContent = title || ''
+  document.getElementById('video-title').textContent = title || ''
   video.src = `/video/${vid}.mp4`
   video.load()
 
