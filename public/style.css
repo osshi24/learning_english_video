@@ -598,6 +598,24 @@ body {
   color: var(--muted);
 }
 
+.h-delete {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  opacity: 0;
+  transition: opacity .15s, background .15s;
+}
+.hitem:hover .h-delete {
+  opacity: 1;
+}
+.h-delete:hover {
+  background: rgba(239,68,68,.15);
+}
+
 .tseg {
   padding: 7px 10px;
   border-radius: 5px;

@@ -276,6 +276,16 @@ app.get('/api/history', (req, res) => {
   }
 })
 
+app.delete('/api/history/:vid', (req, res) => {
+  const vid = req.params.vid
+  if (!/^[a-zA-Z0-9_-]{1,40}$/.test(vid)) return res.status(400).json({ error: 'Invalid vid' })
+  const mp4 = path.join(DOWNLOADS, `${vid}.mp4`)
+  const json = path.join(DOWNLOADS, `${vid}.json`)
+  try { fs.unlinkSync(mp4) } catch {}
+  try { fs.unlinkSync(json) } catch {}
+  res.json({ ok: true })
+})
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`\n🎓 Learning English Video`)
   console.log(`→ Mở trình duyệt: http://localhost:${PORT}\n`)

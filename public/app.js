@@ -99,16 +99,7 @@ async function loadHomeHistory() {
     const list = document.getElementById('home-history-list')
     if (!items.length) { wrap.style.display = 'none'; return }
     wrap.style.display = ''
-    list.innerHTML = items.map(item => `
-      <div class="hitem" onclick="loadFromHistory('${escAttr(item.url)}', '${item.vid}')">
-        <img class="h-thumb" src="https://img.youtube.com/vi/${item.vid}/mqdefault.jpg"
-             onerror="this.style.display='none'" loading="lazy">
-        <div class="h-info">
-          <div class="h-title">${escHtml(item.title || item.vid)}</div>
-          <div class="h-meta">${item.segmentCount} câu · ${fmtDate(item.processedAt)}</div>
-        </div>
-      </div>
-    `).join('')
+    list.innerHTML = items.map(item => renderHistoryItem(item)).join('')
   } catch {}
 }
 
@@ -430,6 +421,33 @@ function switchTab(tab) {
   if (tab === 'history') loadHistory()
 }
 
+function renderHistoryItem(item) {
+  return `
+    <div class="hitem" onclick="loadFromHistory('${escAttr(item.url)}', '${item.vid}')">
+      <img class="h-thumb" src="https://img.youtube.com/vi/${item.vid}/mqdefault.jpg"
+           onerror="this.style.display='none'" loading="lazy">
+      <div class="h-info">
+        <div class="h-title">${escHtml(item.title || item.vid)}</div>
+        <div class="h-meta">${item.segmentCount} câu · ${fmtDate(item.processedAt)}</div>
+      </div>
+      <button class="h-delete" title="Xoá video" onclick="event.stopPropagation(); deleteVideo('${item.vid}')">✕</button>
+    </div>
+  `
+}
+
+async function deleteVideo(vid) {
+  if (!confirm('Xoá video này? File mp4 và transcript sẽ bị xoá.')) return
+  try {
+    const res = await fetch(`/api/history/${vid}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error()
+    loadHomeHistory()
+    const histTab = document.getElementById('history-list')
+    if (histTab) loadHistory()
+  } catch {
+    alert('Xoá thất bại')
+  }
+}
+
 async function loadHistory() {
   const list = document.getElementById('history-list')
   list.innerHTML = '<div class="history-empty">Đang tải...</div>'
@@ -439,16 +457,7 @@ async function loadHistory() {
       list.innerHTML = '<div class="history-empty">Chưa có video nào</div>'
       return
     }
-    list.innerHTML = items.map(item => `
-      <div class="hitem" onclick="loadFromHistory('${escAttr(item.url)}', '${item.vid}')">
-        <img class="h-thumb" src="https://img.youtube.com/vi/${item.vid}/mqdefault.jpg"
-             onerror="this.style.display='none'" loading="lazy">
-        <div class="h-info">
-          <div class="h-title">${escHtml(item.title || item.vid)}</div>
-          <div class="h-meta">${item.segmentCount} câu · ${fmtDate(item.processedAt)}</div>
-        </div>
-      </div>
-    `).join('')
+    list.innerHTML = items.map(item => renderHistoryItem(item)).join('')
   } catch {
     list.innerHTML = '<div class="history-empty">Không tải được lịch sử</div>'
   }
